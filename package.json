@@ -1,0 +1,17 @@
+{
+  "name": "glorious-reminder",
+  "version": "1.0.0",
+  "description": "One UI (Samsung Clock) style reminder app for Windows 11",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "electron tools/smoke.js",
+    "shots": "electron tools/shots.js",
+    "icon": "node tools/make-icon.js"
+  },
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^43.4.0"
+  }
+}

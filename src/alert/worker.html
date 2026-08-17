@@ -1,0 +1,26 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8" /><title>audio worker</title></head>
+<body>
+  <!-- Hidden window that plays sound and speech for alerts that have no UI
+       (Windows toasts, tray balloons, sound-only and speak-aloud alerts). -->
+  <script src="../shared/sounds.js"></script>
+  <script>
+    // Every message carries the alertId it belongs to, so two alerts can ring at
+    // once and stopping one leaves the other alone.
+    // ponytail: speechSynthesis is one queue per window, so speech is tracked as a
+    // single slot — the last speaker wins. Per-alert speech needs its own queue.
+    let speaking = null;
+    window.api.onWorkerPlay((msg) => {
+      const id = msg.id || 'default';
+      if (msg.stop) {
+        msg.id ? window.Sounds.stop(id) : window.Sounds.stopAll();
+        if (!msg.id || speaking === id) { window.speechSynthesis.cancel(); speaking = null; }
+        return;
+      }
+      if (msg.sound) { window.Sounds.stop(id); window.Sounds.play(msg.sound, id); }
+      if (msg.tts) { speaking = id; window.Sounds.speak(msg.tts); }
+    });
+  </script>
+</body>
+</html>
