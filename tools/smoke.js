@@ -342,6 +342,49 @@ app.whenReady().then(async () => {
   await wait(150);
   const kind = await q('E.alert.kind + "/" + E.alert.template');
   check('choosing a type applies its template', () => assert.strictEqual(kind, 'takeover/redalert'));
+
+  /* Every field is a flex row of label + control. If the control's basis takes the
+     whole row the label collapses to nothing and `overflow-wrap: anywhere` breaks
+     its text one letter per line — so sweep each conditional state for a starved
+     label or a row wider than the sheet, at the narrowest window the app allows
+     and again at its default width. */
+  const LAYOUT = `(() => {
+    const body = document.querySelector('.sheet .body'), lim = body.clientWidth, bad = [];
+    body.querySelectorAll('.field label').forEach((l) => {   // sheet only — the hidden settings view measures 0 wide
+      const w = l.getBoundingClientRect().width;
+      if (w < 90) bad.push((l.childNodes[0].textContent || '').trim().slice(0, 20) + ' label=' + Math.round(w) + 'px');
+    });
+    body.querySelectorAll('*').forEach((n) => {
+      const over = n.offsetLeft + (n.offsetWidth || 0) - lim;
+      if (over > 1) bad.push(n.tagName.toLowerCase() + '.' + n.className + ' overflows by ' + Math.round(over) + 'px');
+    });
+    return bad;
+  })()`;
+  const kindIds = await q('window.Templates.kinds.map((k) => k.id)') || [];
+  const chalIds = await q('window.Templates.challenges.map((c) => c.id)') || [];
+  const STATES = [
+    ...['once', 'daily', 'weekly', 'interval', 'monthly', 'yearly'].map((t) => [`repeat ${t}`,
+      `E.repeat = { type: '${t}', days: [1, 3], every: 30, day: 15, month: 6, window: { from: '08:00', to: '22:00' } };`]),
+    ...kindIds.map((k) => [`kind ${k}`, `E.alert = { ...E.alert, kind: '${k}' };`]),
+    ...chalIds.map((c) => [`challenge ${c}`, `E.challenge = { type: '${c}', difficulty: 'hard', seconds: 7, words: ['a', 'b'] };`]),
+    ['speech on', 'E.alert.tts = { enabled: true, rate: 1, pitch: 1, repeat: 2 };'],
+    ['escalation on', "E.alert.escalate = { after: 60, to: 'takeover' };"],
+    ['checklist', "E.alert.checklist = ['Wallet', 'Keys']; E.alert.requireChecklist = true;"],
+    // a long path with nowhere to break is what makes a starved label look worst
+    ['long media path', "E.alert.media = 'C:/Users/someone/Pictures/a-very-long-name-with-no-spaces-in-it.gif';"],
+  ];
+  for (const w of [380, 460]) {   // 380 is minWidth in main.js — the tightest the user can go
+    win.setSize(w, 900);
+    await wait(150);
+    const broken = [];
+    for (const [name, mutate] of STATES) {
+      await q(`(() => { openEditor(S.reminders[0]); ${mutate} paintEditor(false); })()`);
+      for (const b of await q(LAYOUT) || []) broken.push(`${name}: ${b}`);
+    }
+    check(`editor fields hold their shape at ${w}px`, () => assert.strictEqual(broken.length, 0,
+      `${broken.length} broken, first few:\n       ` + broken.slice(0, 6).join('\n       ')));
+  }
+  win.setSize(460, 900);
   await q('closeEditor()');
 
   console.log('\nquick add parsing');

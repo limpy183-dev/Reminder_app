@@ -459,6 +459,8 @@ function showChallenge(onSolved) {
   box.classList.remove('hidden');
   const c = P.challenge;
   const lvl = LEVEL[c.difficulty] ?? 1;
+  // outside .cbox — the type/math/memory rounds wipe the box's innerHTML between rounds
+  box.appendChild(el('div', 'challenge-title', P.title));
   const wrap = el('div', 'cbox anim a-zoom');
   box.appendChild(wrap);
 
